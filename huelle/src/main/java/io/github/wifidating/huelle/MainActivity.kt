@@ -204,5 +204,12 @@ class MainActivity : Activity() {
     override fun onStart() { super.onStart(); if (funk.gewollt && funk.zustand != "laeuft") funk.start() }
 
     @Deprecated("Deprecated in Java")
-    override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+    override fun onBackPressed() {
+        if (web.canGoBack()) { web.goBack(); return }
+        // Die Labor-Seite navigiert nur per JS (kein pushState), WebView-Historie ist daher meist leer.
+        // laborBack() (phone.js) macht, wenn möglich, selbst einen Schritt zurück; sonst normales Verhalten (App verlassen).
+        web.evaluateJavascript("(typeof laborBack === 'function') ? laborBack() : false") { res ->
+            if (res != "true") { @Suppress("DEPRECATION") super.onBackPressed() }
+        }
+    }
 }
