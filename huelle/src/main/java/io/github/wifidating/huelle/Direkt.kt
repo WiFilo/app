@@ -112,7 +112,19 @@ class Direkt(private val act: Context) {
         if (p == null || chn == null || !aktiv) { meldung = "Radar zuerst starten."; return }
         if (zustand == "verbinde" || zustand == "verbunden") return
         val adr = synchronized(adressen) { adressen[id.lowercase()] }
-        if (adr == null) { meldung = "Dieses Handy ist per Wi-Fi Direct noch nicht gefunden. Kurz warten und nochmal."; return }
+        if (adr == null) {
+            // Noch nicht per Wi-Fi Direct gefunden: sofort neu suchen (statt bis zu 20s auf den nächsten Tick zu warten)
+            // und kurz danach automatisch einen Versuch nachholen, falls die Adresse inzwischen da ist.
+            suche()
+            meldung = "Dieses Handy ist per Wi-Fi Direct noch nicht gefunden. Kurz warten und nochmal."
+            h.postDelayed({
+                if (zustand != "verbinde" && zustand != "verbunden") {
+                    val adr2 = synchronized(adressen) { adressen[id.lowercase()] }
+                    if (adr2 != null) verbinde(id)
+                }
+            }, 4000)
+            return
+        }
         val cfg = WifiP2pConfig().apply { deviceAddress = adr; wps.setup = WpsInfo.PBC; groupOwnerIntent = 0 }
         zustand = "verbinde"; mit = id; meldung = "Einladung gesendet. Die andere Person muss bestätigen."
         try {
