@@ -24,4 +24,5 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.11.0")
+    implementation("org.nanohttpd:nanohttpd:2.3.1")
 }
