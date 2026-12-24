@@ -39,6 +39,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Deep Link: der QR/NFC auf einem Flyer zeigt auf http://192.168.49.1:8080 (die feste
+                 Wi-Fi-Direct-Gruppenadresse, egal ob vom Server-Modus hier oder vom fleyer-server).
+                 Ist WiFilo schon installiert, bietet Android diese App als Ziel an (statt nur Browser) –
+                 kein Umweg über die Flyer-Seite. Ohne die App landet der Tap/Scan wie bisher im Browser. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" android:host="192.168.49.1" android:port="8080" />
+            </intent-filter>
         </activity>
         <service android:name=".FunkDienst" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".FlyerDienst" android:exported="false" android:foregroundServiceType="connectedDevice" />
