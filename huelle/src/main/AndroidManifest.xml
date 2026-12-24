@@ -41,5 +41,6 @@
             </intent-filter>
         </activity>
         <service android:name=".FunkDienst" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".FlyerDienst" android:exported="false" android:foregroundServiceType="connectedDevice" />
     </application>
 </manifest>

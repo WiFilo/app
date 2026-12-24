@@ -45,6 +45,8 @@ class MainActivity : Activity() {
     private var camReq: PermissionRequest? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var funk: Funk
+    private lateinit var flyer: Flyer
+    private lateinit var btnFlyer: Button
 
     private var kanal: String get() = prefs.getString("kanal", "main")!!; set(v) { prefs.edit().putString("kanal", v).apply() }
     private var auto: Boolean get() = prefs.getBoolean("auto", true); set(v) { prefs.edit().putBoolean("auto", v).apply() }
@@ -73,6 +75,7 @@ class MainActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         funk = (application as HuelleApp).funk
+        flyer = (application as HuelleApp).flyer
         val d = resources.displayMetrics.density
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.parseColor("#11143a")) }
         web = WebView(this)
@@ -81,8 +84,9 @@ class MainActivity : Activity() {
         info = TextView(this).apply { setTextColor(Color.parseColor("#a8aedb")); textSize = 12f }
         btnUp = Button(this).apply { text = "Update"; isAllCaps = false; setOnClickListener { suche(true) } }
         val btnSet = Button(this).apply { text = "⚙"; isAllCaps = false; setOnClickListener { einstellungen() } }
+        btnFlyer = Button(this).apply { text = "📡"; isAllCaps = false; setOnClickListener { flyerUmschalten() } }
         bar.addView(info, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        bar.addView(btnUp); bar.addView(btnSet)
+        bar.addView(btnUp); bar.addView(btnFlyer); bar.addView(btnSet)
         root.addView(bar)
         setContentView(root)
         root.setOnApplyWindowInsetsListener { v, ins -> v.setPadding(ins.systemWindowInsetLeft, ins.systemWindowInsetTop, ins.systemWindowInsetRight, ins.systemWindowInsetBottom); ins }
@@ -138,8 +142,33 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(rc: Int, p: Array<out String>, g: IntArray) {
         if (rc == 8) { if (!funk.start()) { funk.gewollt = false; funk.zustand = "erlaubnis" }; return }
+        if (rc == 10) {
+            if (flyer.start() && flyer.zustand == "laeuft") { FlyerDienst.an(this); flyerDialog() }
+            else Toast.makeText(this, "Server-Modus nicht möglich: ${flyer.meldung.ifEmpty { "Erlaubnis fehlt." }}", Toast.LENGTH_LONG).show()
+            return
+        }
         val r = camReq; camReq = null; if (r == null) return
         if (g.isNotEmpty() && g[0] == PackageManager.PERMISSION_GRANTED) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) else r.deny()
+    }
+
+    private fun flyerUmschalten() {
+        if (flyer.zustand == "laeuft") {
+            flyer.stop(); FlyerDienst.aus(this)
+            Toast.makeText(this, "Server-Modus beendet.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!flyer.start()) { requestPermissions(flyer.noetig(), 10); return }
+        if (flyer.zustand == "laeuft") { FlyerDienst.an(this); flyerDialog() }
+        else Toast.makeText(this, "Server-Modus nicht möglich: ${flyer.meldung}", Toast.LENGTH_LONG).show()
+    }
+
+    private fun flyerDialog() {
+        AlertDialog.Builder(this).setTitle("WiFilo-Zone läuft")
+            .setMessage("Leute ohne die App finden dich jetzt in der WLAN-Liste als:\n\n" +
+                "${Flyer.SSID}\n\n" +
+                "Verbinden, dann im Browser öffnen:\nhttp://192.168.49.1:${Flyer.PORT}\n\n" +
+                "Dort gibt's die Flyer-Seite und den App-Download. Zum Beenden: 📡 nochmal tippen, oder über die Benachrichtigung.")
+            .setPositiveButton("OK", null).show()
     }
 
     private fun einwilligung() {
