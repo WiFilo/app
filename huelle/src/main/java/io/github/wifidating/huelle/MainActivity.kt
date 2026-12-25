@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
@@ -43,6 +44,8 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("huelle", Context.MODE_PRIVATE) }
     private val webDir by lazy { File(filesDir, "web") }
     private var camReq: PermissionRequest? = null
+    private var geoCb: GeolocationPermissions.Callback? = null
+    private var geoOrigin: String? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private lateinit var funk: Funk
     private lateinit var flyer: Flyer
@@ -101,7 +104,7 @@ class MainActivity : Activity() {
 
     private fun baueWeb() {
         val loader = WebViewAssetLoader.Builder().setDomain(HOSTNAME).addPathHandler("/web/", Pfad(webDir, this)).build()
-        web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; mediaPlaybackRequiresUserGesture = false }
+        web.settings.apply { javaScriptEnabled = true; domStorageEnabled = true; allowFileAccess = false; allowContentAccess = false; mediaPlaybackRequiresUserGesture = false; setGeolocationEnabled(true) }
         web.addJavascriptInterface(Bruecke(), "Huelle")
         web.addJavascriptInterface(FunkBruecke(), "Funk")
         web.webViewClient = object : WebViewClient() {
@@ -115,6 +118,13 @@ class MainActivity : Activity() {
                     if (r.origin.host != HOSTNAME || !r.resources.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) { r.deny(); return@runOnUiThread }
                     if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
                     else { camReq = r; requestPermissions(arrayOf(Manifest.permission.CAMERA), 7) }
+                }
+            }
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+                runOnUiThread {
+                    if (Uri.parse(origin).host != HOSTNAME) { callback.invoke(origin, false, false); return@runOnUiThread }
+                    if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) callback.invoke(origin, true, false)
+                    else { geoCb = callback; geoOrigin = origin; requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION), 11) }
                 }
             }
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
@@ -145,6 +155,12 @@ class MainActivity : Activity() {
         if (rc == 10) {
             if (flyer.start() && flyer.zustand == "laeuft") { FlyerDienst.an(this); flyerDialog() }
             else Toast.makeText(this, "Server-Modus nicht möglich: ${flyer.meldung.ifEmpty { "Erlaubnis fehlt." }}", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (rc == 11) {
+            val cb = geoCb; val o = geoOrigin; geoCb = null; geoOrigin = null
+            if (cb == null || o == null) return
+            cb.invoke(o, g.isNotEmpty() && g[0] == PackageManager.PERMISSION_GRANTED, false)
             return
         }
         val r = camReq; camReq = null; if (r == null) return
